@@ -1,0 +1,61 @@
+{
+  "name": "@flagdock/testing",
+  "version": "0.3.1",
+  "description": "Flagdock in your tests: an in-memory OpenFeature provider with withFlags and eachValue, and flagdock-export to test against your real rules",
+  "keywords": [
+    "feature-flags",
+    "feature-toggles",
+    "openfeature",
+    "testing",
+    "flagdock"
+  ],
+  "license": "MIT",
+  "author": "Flagdock",
+  "homepage": "https://flagdock.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paleka/flagdock-js.git",
+    "directory": "packages/testing"
+  },
+  "bugs": {
+    "email": "info@flagdock.com"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "flagdock-export": "./dist/export-cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@flagdock/core": "0.3.1"
+  },
+  "peerDependencies": {
+    "@openfeature/server-sdk": "^1.17.0"
+  },
+  "devDependencies": {
+    "@openfeature/server-sdk": "^1.17.0"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

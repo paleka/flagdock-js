@@ -1,0 +1,47 @@
+{
+  "name": "@flagdock/core",
+  "version": "0.3.1",
+  "description": "Flag evaluation engine shared by the Flagdock SDKs",
+  "keywords": [
+    "feature-flags",
+    "feature-toggles",
+    "flagdock"
+  ],
+  "license": "MIT",
+  "author": "Flagdock",
+  "homepage": "https://flagdock.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paleka/flagdock-js.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "email": "info@flagdock.com"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

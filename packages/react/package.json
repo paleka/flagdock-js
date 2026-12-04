@@ -1,0 +1,62 @@
+{
+  "name": "@flagdock/react",
+  "version": "0.3.1",
+  "description": "Flagdock feature flags for React: hooks over the Flagdock web provider, with server-rendered answers and no flicker",
+  "keywords": [
+    "feature-flags",
+    "feature-toggles",
+    "react",
+    "hooks",
+    "openfeature",
+    "flagdock"
+  ],
+  "license": "MIT",
+  "author": "Flagdock",
+  "homepage": "https://flagdock.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paleka/flagdock-js.git",
+    "directory": "packages/react"
+  },
+  "bugs": {
+    "email": "info@flagdock.com"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@flagdock/web": "0.3.1"
+  },
+  "peerDependencies": {
+    "@openfeature/web-sdk": "^1.4.0",
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@openfeature/web-sdk": "^1.4.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "jsdom": "^27.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}

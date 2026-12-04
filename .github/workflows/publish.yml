@@ -1,0 +1,50 @@
+# Publishes the Flagdock SDKs to npm with npm trusted publishing (OIDC): no npm token is stored anywhere, and npm
+# adds a provenance statement because this repository is public. A package is published only when the version in
+# its package.json is not on npm yet. The copy arrives here from Flagdock's own repository with each release.
+name: Publish to npm
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing and provenance
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Use an npm that supports trusted publishing
+        run: npm install -g npm@latest
+      - run: npm ci
+      - name: Check that what we depend on has no known vulnerabilities
+        run: npm audit --audit-level=moderate
+      - run: npm run build
+      - run: npm test
+      - name: Check the packed packages as a user gets them (contents, install, import, types, commands, npm audit)
+        run: npm run check:packages
+      - name: Publish versions that are not on npm yet (core first)
+        run: |
+          for dir in core node-sdk web-sdk react testing cli; do
+            name=$(node -p "require('./packages/$dir/package.json').name")
+            version=$(node -p "require('./packages/$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm"
+            elif ! npm view "$name" name >/dev/null 2>&1; then
+              echo "::warning::$name is not on npm yet. Publish its first version by hand, then add this workflow as its trusted publisher."
+            else
+              echo "Publishing $name@$version"
+              (cd "packages/$dir" && npm publish --access public)
+            fi
+          done

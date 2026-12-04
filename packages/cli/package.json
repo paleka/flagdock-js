@@ -1,0 +1,59 @@
+{
+  "name": "@flagdock/cli",
+  "version": "0.3.1",
+  "description": "Flagdock from the command line: keep flags in a file, review changes before applying them, and find flags in your code",
+  "keywords": [
+    "feature-flags",
+    "feature-toggles",
+    "cli",
+    "gitops",
+    "flagdock"
+  ],
+  "license": "MIT",
+  "author": "Flagdock",
+  "homepage": "https://flagdock.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paleka/flagdock-js.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "email": "info@flagdock.com"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./clean": {
+      "types": "./dist/clean.d.ts",
+      "default": "./dist/clean.js"
+    }
+  },
+  "bin": {
+    "flagdock": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.29.17",
+    "yaml": "^2.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

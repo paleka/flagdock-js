@@ -1,0 +1,22 @@
+{
+  "name": "flagdock-js",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Flagdock SDKs for JavaScript and TypeScript",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b packages/core packages/node-sdk packages/web-sdk packages/react packages/testing packages/cli",
+    "test": "node --disable-warning=ExperimentalWarning node_modules/vitest/vitest.mjs run",
+    "check:packages": "node scripts/check-packages.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.11"
+  }
+}
