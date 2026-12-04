@@ -15,8 +15,14 @@ export interface FileFlag {
   kind: 'boolean' | 'string' | 'number' | 'json';
   description?: string;
   owner: string;
-  lifecycle: 'temporary' | 'permanent';
+  /** What the flag is for: launch, test, migration, off-switch, access or setting. Sets the lifecycle when that is left out. */
+  purpose?: 'launch' | 'test' | 'migration' | 'off-switch' | 'access' | 'setting';
+  lifecycle?: 'temporary' | 'permanent';
   removeBy?: string | null;
+  /** False keeps the flag away from browser SDK keys. Left out when true. */
+  browser?: boolean;
+  /** What every value must fit (a safe part of JSON Schema). Left out when there is none. */
+  schema?: { [key: string]: Json };
   link?: string;
   values: Record<string, Json>;
   offValue: string;
@@ -49,7 +55,7 @@ export interface Change {
 }
 export interface Plan { changes: Change[]; notes: string[] }
 
-const FLAG_FIELDS = ['name', 'description', 'owner', 'lifecycle', 'removeBy', 'link', 'values', 'offValue', 'defaultValue', 'matchValue'] as const;
+const FLAG_FIELDS = ['name', 'description', 'owner', 'purpose', 'lifecycle', 'browser', 'schema', 'removeBy', 'link', 'values', 'offValue', 'defaultValue', 'matchValue'] as const;
 
 /** The same data always gives the same text, whatever order the keys came in. */
 function canonical(value: unknown): string {
@@ -79,8 +85,10 @@ export function toFile(project: string, state: ServerState): FlagsFile {
       if (e) environments[env.key] = { enabled: e.enabled, rules: e.rules, ...(e.prerequisites?.length ? { prerequisites: e.prerequisites } : {}) };
     }
     flags[f.key] = {
-      name: f.name, kind: f.kind, ...(f.description ? { description: f.description } : {}), owner: f.owner, lifecycle: f.lifecycle,
+      name: f.name, kind: f.kind, ...(f.description ? { description: f.description } : {}), owner: f.owner,
+      ...(f.purpose ? { purpose: f.purpose } : {}), lifecycle: f.lifecycle,
       ...(f.removeBy ? { removeBy: f.removeBy } : {}), ...(f.link ? { link: f.link } : {}),
+      ...(f.browser === false ? { browser: false } : {}), ...(f.schema ? { schema: f.schema } : {}),
       values: f.values, offValue: f.offValue, defaultValue: f.defaultValue, matchValue: f.matchValue, environments,
     };
   }
@@ -95,7 +103,10 @@ export function checkFile(file: unknown): string[] {
   if (typeof f.project !== 'string' || !f.project) problems.push('The file must name its project, for example "project: shop".');
   for (const [key, flag] of Object.entries(f.flags ?? {})) {
     if (!flag || typeof flag !== 'object') { problems.push(`Flag ${key} is empty.`); continue; }
-    for (const field of ['name', 'kind', 'owner', 'lifecycle'] as const) if (!flag[field]) problems.push(`Flag ${key} has no ${field}.`);
+    for (const field of ['name', 'kind', 'owner'] as const) if (!flag[field]) problems.push(`Flag ${key} has no ${field}.`);
+    if (!flag.purpose && !flag.lifecycle) problems.push(`Flag ${key} needs a purpose (launch, test, migration, off-switch, access or setting).`);
+    if (flag.browser !== undefined && typeof flag.browser !== 'boolean') problems.push(`Flag ${key}: browser must be true or false.`);
+    if (flag.schema !== undefined && (!flag.schema || typeof flag.schema !== 'object' || Array.isArray(flag.schema))) problems.push(`Flag ${key}: schema must be an object.`);
     for (const [env, e] of Object.entries(flag.environments ?? {})) {
       if (!e || typeof e.enabled !== 'boolean' || !Array.isArray(e.rules)) problems.push(`Flag ${key} in ${env} needs "enabled" (true or false) and a list of "rules".`);
       else if (e.prerequisites !== undefined && (!Array.isArray(e.prerequisites) || e.prerequisites.some((p) => !p || typeof p.flag !== 'string' || !Array.isArray(p.values)))) {
@@ -148,7 +159,9 @@ export function plan(file: FlagsFile, state: ServerState): Plan {
         notes.push(`The flag ${key} is a ${have.kind} flag on the server and a ${want.kind} flag in the file. The kind of a flag cannot change, so it is left alone.`);
         continue;
       }
-      const differs = Object.keys(definition).filter((field) => !same(definition[field], have[field] ?? (field === 'removeBy' ? null : '')));
+      const differs = Object.keys(definition).filter((field) => !same(definition[field], have[field] ?? (field === 'removeBy' ? null : field === 'browser' ? true : '')));
+      // A new purpose brings its own lifecycle on the server, so the file's lifecycle goes along to keep them as written.
+      if (differs.includes('purpose') && definition.lifecycle !== undefined && !differs.includes('lifecycle')) differs.push('lifecycle');
       if (differs.length > 0) {
         changes.push({ text: `Change ${differs.join(', ')} of the flag ${key}`, live: false, method: 'PATCH', path: `/flags/${key}`, body: Object.fromEntries(differs.map((d) => [d, definition[d]!])) });
       }
