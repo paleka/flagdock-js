@@ -43,6 +43,9 @@ before applying them, and find flags in your code.
 
 - `apply` uses the same API as the console, so roles, reasons, second-person approval and History all
   apply. It never deletes: what is on the server and not in the file is listed and left alone.
+- A flag in the file holds its name, kind, owner, `purpose` (launch, test, migration, off-switch, access or
+  setting), lifecycle, values, `browser: false` when it is hidden from browsers, an optional `schema` its values
+  must fit, and its rules per environment. A new flag needs a purpose or a lifecycle.
 - `plan` changes nothing. Run it in a pull request to show the change before it is applied.
 - `scan --fail-on-unknown` exits with 1 when the code asks for a flag that does not exist, for CI.
 - `scan` only reads files; it skips `node_modules`, build folders, hidden folders and files over 1 MB.

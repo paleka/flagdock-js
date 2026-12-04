@@ -10,7 +10,9 @@ import {
   type ResolutionDetails,
 } from '@openfeature/server-sdk';
 import { randomUUID } from 'node:crypto';
-import { ActivityLog, evaluate, pickBreakdown, UsageCounter, type FlagKind, type Resolution, type Ruleset, type TraceStep } from '@flagdock/core';
+import { performance } from 'node:perf_hooks';
+import { isDeepStrictEqual } from 'node:util';
+import { ActivityLog, evaluate, isMigrationStage, MigrationTally, type MigrationStage, pickBreakdown, UsageCounter, type FlagKind, type Resolution, type Ruleset, type TraceStep } from '@flagdock/core';
 
 const SDK_NAME = 'node';
 const SDK_VERSION = '0.3.3';
@@ -88,6 +90,34 @@ export interface FlagdockAnswers {
   metadata: { rulesetVersion: number };
 }
 
+/** One read or write that a migration flag decides between the old and the new system. */
+export interface MigrationOptions<T> {
+  /** Does the work the old way. */
+  old: () => T | Promise<T>;
+  /** Does the work the new way. */
+  new: () => T | Promise<T>;
+  /**
+   * True for a write. Writes are never compared, and while both systems run the other one only runs after
+   * the one in charge has succeeded, so a failed write never lands in just the second system. Default false.
+   */
+  write?: boolean;
+  /** Whether two answers count as the same. Default: deep equality. Return false for a mismatch. */
+  compare?: (oldResult: T, newResult: T) => boolean;
+  /**
+   * Share of reads, 0 to 1, that run both systems in the stages that run both. The rest only run the one in
+   * charge, to keep the extra load down. Writes always run both. Default 1.
+   */
+  checkShare?: number;
+}
+
+/** What a migration run did, for logging. The result is the answer from the system in charge. */
+export interface MigrationResult<T> {
+  result: T;
+  stage: MigrationStage;
+  /** True when both answered and differed. */
+  mismatch: boolean;
+}
+
 const ERROR_CODES: Record<string, ErrorCode> = {
   FLAG_NOT_FOUND: ErrorCode.FLAG_NOT_FOUND,
   TYPE_MISMATCH: ErrorCode.TYPE_MISMATCH,
@@ -123,6 +153,7 @@ export class FlagdockProvider implements Provider {
   private syncAgain = false;
   private readonly usage = new UsageCounter();
   private readonly activity = new ActivityLog();
+  private readonly migrations = new MigrationTally();
   private readonly instanceId = randomUUID();
   private usageTimer: NodeJS.Timeout | undefined;
   private readonly usageIntervalMs: number;
@@ -226,6 +257,7 @@ export class FlagdockProvider implements Provider {
   async flushUsage(): Promise<void> {
     const counts = this.usage.drain();
     const activity = this.activity.drain();
+    const migrations = this.migrations.drain();
     try {
       const res = await this.request('/api/v1/sdk/usage', {
         method: 'POST',
@@ -243,6 +275,7 @@ export class FlagdockProvider implements Provider {
           counts,
           ...(activity.exposures.length > 0 ? { exposures: activity.exposures } : {}),
           ...(activity.events.length > 0 ? { events: activity.events } : {}),
+          ...(migrations.length > 0 ? { migrations } : {}),
         }),
         signal: AbortSignal.timeout(5000),
       });
@@ -250,6 +283,7 @@ export class FlagdockProvider implements Provider {
     } catch {
       this.usage.restore(counts);
       this.activity.restore(activity);
+      this.migrations.restore(migrations);
     }
   }
 
@@ -467,6 +501,74 @@ export class FlagdockProvider implements Provider {
       ...(r.valueKey !== undefined ? { variant: r.valueKey } : {}),
       flagMetadata: { rulesetVersion: this.ruleset.version, ...(r.ruleId ? { ruleId: r.ruleId } : {}) },
     };
+  }
+
+  /**
+   * Runs one read or write through a migration flag. The flag's stage for this context decides:
+   *
+   * - `old`: only the old system runs.
+   * - `both-old`: both run; the old one's answer is returned and the new one's errors are only counted.
+   * - `both-new`: both run; the new one's answer is returned and the old one's errors are only counted.
+   * - `new`: only the new system runs.
+   *
+   * Reads that run both are compared, and both are timed. The totals (never the answers) go to Flagdock
+   * with the usage report, where the flag's Migration tab says whether the next stage looks safe.
+   * If the flag is missing or broken, the old system is used. An error from the system in charge is thrown.
+   */
+  async migrate<T>(flagKey: string, context: EvaluationContext, options: MigrationOptions<T>): Promise<MigrationResult<T>> {
+    const answer = this.resolve<string>(flagKey, 'old', context, 'string').value;
+    const stage: MigrationStage = isMigrationStage(answer) ? answer : 'old';
+    const share = options.checkShare ?? 1;
+    const both = (stage === 'both-old' || stage === 'both-new') && (options.write || share >= 1 || Math.random() < share);
+    const leadIsNew = stage === 'new' || stage === 'both-new';
+    const lead = leadIsNew ? options.new : options.old;
+    const other = leadIsNew ? options.old : options.new;
+    const report = this.usageIntervalMs > 0;
+
+    const timed = async (fn: () => T | Promise<T>): Promise<{ ok: true; value: T; ms: number } | { ok: false; error: unknown; ms: number }> => {
+      const start = performance.now();
+      try {
+        const value = await fn();
+        return { ok: true, value, ms: performance.now() - start };
+      } catch (error) {
+        return { ok: false, error, ms: performance.now() - start };
+      }
+    };
+
+    let leadRun: Awaited<ReturnType<typeof timed>>;
+    let otherRun: Awaited<ReturnType<typeof timed>> | undefined;
+    if (!both) {
+      leadRun = await timed(lead);
+    } else if (options.write) {
+      // The second system only gets the write once the one in charge has it.
+      leadRun = await timed(lead);
+      if (leadRun.ok) otherRun = await timed(other);
+    } else {
+      [leadRun, otherRun] = await Promise.all([timed(lead), timed(other)]);
+    }
+
+    let compared = false;
+    let mismatch = false;
+    if (!options.write && leadRun.ok && otherRun?.ok) {
+      compared = true;
+      const [o, n] = leadIsNew ? [otherRun.value, leadRun.value] : [leadRun.value, otherRun.value];
+      try {
+        mismatch = !(options.compare ? options.compare(o, n) : isDeepStrictEqual(o, n));
+      } catch {
+        mismatch = true;
+      }
+    }
+    if (report) {
+      const oldRun = leadIsNew ? otherRun : leadRun;
+      const newRun = leadIsNew ? leadRun : otherRun;
+      this.migrations.record(flagKey, stage, {
+        compared, mismatch,
+        oldError: oldRun ? !oldRun.ok : false, newError: newRun ? !newRun.ok : false,
+        ...(oldRun ? { oldMs: oldRun.ms } : {}), ...(newRun ? { newMs: newRun.ms } : {}),
+      });
+    }
+    if (!leadRun.ok) throw leadRun.error;
+    return { result: leadRun.value, stage, mismatch };
   }
 
   /**

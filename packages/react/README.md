@@ -16,7 +16,8 @@ React 18 and 19.
    ```
 
 2. Create a **browser** SDK key in the Flagdock console (SDK keys page). It is safe to ship in
-   your page: it can only fetch answers.
+   your page: it can only fetch answers, and only for flags whose "Visible to browser and mobile apps"
+   setting is on. A flag hidden from browsers answers as if it did not exist, so your default is used.
 
 3. Wrap your app and read flags:
 

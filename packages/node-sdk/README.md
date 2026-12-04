@@ -64,10 +64,41 @@ are made by Flagdock itself and work with every version.
   rules). Render it into the page and pass it as `bootstrap` to `@flagdock/web` or
   `@flagdock/react`, so the first render already shows the right values.
 - `provider.explain(flagKey, context)` returns the answer plus what every rule looked at.
+- `provider.migrate(flagKey, context, { old, new })` runs a read or write through a migration flag
+  (see below).
 - `flags.track('order-completed', { targetingKey: user.id }, { value: order.total })` reports a
   goal event, which the console uses to compare the values of a flag.
 - `await OpenFeature.close()` when the process stops sends the last usage counts. A short script
   that skips it may not show up in the console.
 - Testing your app: [`@flagdock/testing`](https://www.npmjs.com/package/@flagdock/testing).
+
+## Migrations
+
+A migration flag moves work from an old system to a new one in four stages: `old`, `both-old`,
+`both-new`, `new`. Wrap each read and write in `migrate`, and the flag decides which system runs:
+
+```ts
+const { result } = await provider.migrate('users-db', { targetingKey: user.id }, {
+  old: () => oldDb.getUser(user.id),
+  new: () => newDb.getUser(user.id),
+});
+
+await provider.migrate('users-db', { targetingKey: user.id }, {
+  write: true,
+  old: () => oldDb.saveUser(user),
+  new: () => newDb.saveUser(user),
+});
+```
+
+- At `both-old` and `both-new` both systems run. The answer comes from the one in charge (old, then
+  new), and an error from the other one is only counted, never thrown.
+- Reads that run both are compared (deep equality, or your own `compare(oldResult, newResult)`) and
+  timed. Writes are never compared, and the second system only gets a write after the first succeeded.
+- `checkShare: 0.1` runs both for only 10% of reads, to keep the extra load down.
+- Only totals (runs, differences, errors, average times) reach Flagdock, never the answers. The flag's
+  Migration tab shows them and says when the next stage looks safe.
+- If the flag is missing or broken, the old system is used.
+
+`migrate` needs a release of `@flagdock/node` newer than 0.3.3.
 
 MIT licensed. Questions: info@flagdock.com
