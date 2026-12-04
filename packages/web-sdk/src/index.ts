@@ -11,7 +11,7 @@ import {
 import { ActivityLog, murmur3, pickBreakdown, UsageCounter } from '@flagdock/core';
 
 const SDK_NAME = 'web';
-const SDK_VERSION = '0.3.1';
+const SDK_VERSION = '0.3.2';
 
 /** The small part of `localStorage` this provider uses. */
 export interface AnswerStorage {
