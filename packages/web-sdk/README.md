@@ -16,7 +16,8 @@ when the context changes, when the rules change and when the tab comes back into
    ```
 
 2. Create a **browser** SDK key in the Flagdock console (SDK keys page). A browser key is safe
-   to ship in your page: it can only fetch answers.
+   to ship in your page: it can only fetch answers, and only for flags whose "Visible to browser
+   and mobile apps" setting is on. Flags that only your servers use can be hidden from browsers.
 
 3. Check a flag:
 

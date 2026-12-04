@@ -88,6 +88,11 @@ export interface FlagConfig {
    * this flag serves its off value with the reason PREREQUISITE_FAILED. Absent or empty: none.
    */
   prerequisites?: Prerequisite[];
+  /**
+   * False keeps this flag out of answers given to browser and mobile apps (browser SDK keys):
+   * they get FLAG_NOT_FOUND, as if it did not exist. Absent or true: browser apps can ask for it.
+   */
+  browser?: boolean;
 }
 
 /** Everything one environment needs to evaluate its flags. */
