@@ -32,8 +32,13 @@ when the context changes, when the rules change and when the tab comes back into
    const showNewCheckout = OpenFeature.getClient().getBooleanValue('new-checkout', false);
    ```
 
-For React use [`@flagdock/react`](https://www.npmjs.com/package/@flagdock/react). For Node services use [`@flagdock/node`](https://www.npmjs.com/package/@flagdock/node), which
-evaluates in memory.
+   `setContext` says who is using the page; call it again when someone signs in, and the
+   answers are fetched again.
+
+For React use [`@flagdock/react`](https://www.npmjs.com/package/@flagdock/react). For services use
+[`@flagdock/node`](https://www.npmjs.com/package/@flagdock/node),
+[Python](https://pypi.org/project/flagdock/) or [Go](https://pkg.go.dev/flagdock.com/go/flagdock), which
+evaluate in memory.
 
 ## When the network is slow or down
 
@@ -60,6 +65,9 @@ error and becomes ready by itself once the edge answers.
 | `storage` | `localStorage` | Where answers are saved; `null` turns saving off. |
 | `stream` | `true` | Follow changes live. |
 | `appName` | | Name shown under "Connected apps" in the console. |
+| `breakdownBy` | | Context attributes to split results by (see Goals). |
+| `usageIntervalMs` | `60000` | How often usage counts are sent; `0` turns reporting off. |
+| `url` | `https://edge.flagdock.com` | Where answers come from. Leave it out unless you were given another address. |
 
 `provider.answersSource` says where the answers came from (`server`, `saved` or `bootstrap`) and
 `provider.isStale` whether the edge is unreachable.

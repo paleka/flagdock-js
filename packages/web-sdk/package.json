@@ -1,6 +1,6 @@
 {
   "name": "@flagdock/web",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Flagdock feature flags for the browser: an OpenFeature web provider (the edge evaluates, the page only receives answers)",
   "keywords": [
     "feature-flags",
@@ -41,7 +41,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@flagdock/core": "0.3.2"
+    "@flagdock/core": "0.3.3"
   },
   "peerDependencies": {
     "@openfeature/web-sdk": "^1.4.0"

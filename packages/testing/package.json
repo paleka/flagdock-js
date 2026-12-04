@@ -1,6 +1,6 @@
 {
   "name": "@flagdock/testing",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Flagdock in your tests: an in-memory OpenFeature provider with withFlags and eachValue, and flagdock-export to test against your real rules",
   "keywords": [
     "feature-flags",
@@ -43,7 +43,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@flagdock/core": "0.3.2"
+    "@flagdock/core": "0.3.3"
   },
   "peerDependencies": {
     "@openfeature/server-sdk": "^1.17.0"

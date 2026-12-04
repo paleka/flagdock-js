@@ -34,7 +34,12 @@ changes over a live stream, and keeps serving the last rules it had if Flagdock 
    ```
 
 Server keys can read your targeting rules, so keep them on the server. For web pages use
-[`@flagdock/web`](https://www.npmjs.com/package/@flagdock/web) with a browser key.
+[`@flagdock/web`](https://www.npmjs.com/package/@flagdock/web) or
+[`@flagdock/react`](https://www.npmjs.com/package/@flagdock/react) with a browser key.
+
+Needs Node 18 or newer. Prerequisite flags need `@flagdock/node` 0.2.0 or newer: older versions
+ignore prerequisites and answer as if they were met, so update before you add one. Scheduled changes
+are made by Flagdock itself and work with every version.
 
 ## Options
 
@@ -49,10 +54,11 @@ Server keys can read your targeting rules, so keep them on the server. For web p
 | `startTimeoutMs` | `10000` | How long `initialize` waits for the first download. |
 | `usageIntervalMs` | `60000` | How often usage counts are sent; `0` turns reporting off. |
 | `breakdownBy` | | Context attributes, such as `['country', 'plan']`, sent with each person's first value so the console can split results by them (at most 5). Use coarse attributes only, never names or emails. |
-| `url`, `fallbackUrls` | Flagdock edge, then control plane | Where the rules come from. |
+| `url`, `fallbackUrls` | `https://edge.flagdock.com`, then `https://app.flagdock.com` | Where the rules come from. Leave them out unless you were given another address. |
 
 ## More
 
+- Keep a reference to the provider (`const provider = new FlagdockProvider(…)`) to use these:
 - `provider.rotateKey(newKey)` switches keys without a restart.
 - `provider.answersFor(context)` returns every flag's answer for one person (answers only, no
   rules). Render it into the page and pass it as `bootstrap` to `@flagdock/web` or
@@ -60,5 +66,8 @@ Server keys can read your targeting rules, so keep them on the server. For web p
 - `provider.explain(flagKey, context)` returns the answer plus what every rule looked at.
 - `flags.track('order-completed', { targetingKey: user.id }, { value: order.total })` reports a
   goal event, which the console uses to compare the values of a flag.
+- `await OpenFeature.close()` when the process stops sends the last usage counts. A short script
+  that skips it may not show up in the console.
+- Testing your app: [`@flagdock/testing`](https://www.npmjs.com/package/@flagdock/testing).
 
 MIT licensed. Questions: info@flagdock.com

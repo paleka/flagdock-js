@@ -29,6 +29,8 @@ before applying them, and find flags in your code.
    npx flagdock clean old-search src --project shop --write   # take it out
    ```
 
+   `npx flagdock --help` lists every command and option.
+
 ## What to expect
 
 - `clean` takes a finished flag out of JavaScript and TypeScript code: each `getBooleanValue('flag', …)`
@@ -36,7 +38,8 @@ before applying them, and find flags in your code.
   run goes: the other branch of an `if`, a ternary, `&&`/`||`, JSX shown only for the old value, a constant
   that held the flag. Formatting elsewhere is kept, a file is never left unparseable, and tests, other
   languages and anything unclear are listed for you instead of changed. Without `--write` it changes
-  nothing. `--value true` gives the value yourself and needs no key or server.
+  nothing. A flag that does not give everyone the same value yet needs `--keep <value>` to say which value
+  the code keeps; `--value true` gives the value yourself and needs no key or server.
 
 - `apply` uses the same API as the console, so roles, reasons, second-person approval and History all
   apply. It never deletes: what is on the server and not in the file is listed and left alone.

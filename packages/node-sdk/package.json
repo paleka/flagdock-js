@@ -1,6 +1,6 @@
 {
   "name": "@flagdock/node",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Flagdock feature flags for Node.js: an OpenFeature server provider that downloads the rules once and evaluates in memory",
   "keywords": [
     "feature-flags",
@@ -41,7 +41,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@flagdock/core": "0.3.2"
+    "@flagdock/core": "0.3.3"
   },
   "peerDependencies": {
     "@openfeature/server-sdk": "^1.17.0"

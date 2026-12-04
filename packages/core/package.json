@@ -1,6 +1,6 @@
 {
   "name": "@flagdock/core",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Flag evaluation engine shared by the Flagdock SDKs",
   "keywords": [
     "feature-flags",

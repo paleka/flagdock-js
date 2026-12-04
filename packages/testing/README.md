@@ -30,14 +30,17 @@ real rules from a file exported with `flagdock-export`.
 
    test('new checkout', () =>
      withFlags({ 'new-checkout': true }, async () => {
-       expect(await checkout(cart)).toBeOk();
+       expect(await checkout(cart)).toEqual({ ok: true });
      }));
 
    test('checkout works with every value', () =>
-     eachValue('new-checkout', async () => {
-       expect(await checkout(cart)).toBeOk();
+     eachValue('new-checkout', async (value) => {
+       expect(await checkout(cart)).toEqual({ ok: true });
      }, [true, false]));
    ```
+
+   Your code reads flags with `OpenFeature.getClient()` as usual; `checkout` here stands for it.
+   `eachValue` passes the value it is running with.
 
 `withFlags` puts things back when the code finishes, even if it throws, and is safe in tests that
 run side by side. A flag the test did not set answers with your code's default and reports
@@ -50,6 +53,8 @@ Save an environment's rules as JSON with a **server** SDK key:
 ```sh
 FLAGDOCK_KEY=hbf_srv_… npx flagdock-export --out test/flags.json
 ```
+
+`--url` (or `FLAGDOCK_URL`) is only for Flagdock running somewhere other than `https://edge.flagdock.com`.
 
 ```ts
 import { TestFlags } from '@flagdock/testing';

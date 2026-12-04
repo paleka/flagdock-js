@@ -23,7 +23,7 @@ React 18 and 19.
    ```tsx
    import { FlagdockProvider, useFlag } from '@flagdock/react';
 
-   export function App({ user }) {
+   export function App({ user }: { user: { id: string; plan: string } }) {
      return (
        <FlagdockProvider sdkKey="hbf_web_…" appName="shop-web" context={{ targetingKey: user.id, plan: user.plan }}>
          <Checkout />
@@ -50,11 +50,17 @@ The first render can already show the right values:
   compute the answers while rendering and pass them in. They contain answers only, never rules.
 
   ```tsx
-  // On the server
+  // On the server, once at start (a Server key; see @flagdock/node)
+  import { FlagdockProvider as FlagdockServer } from '@flagdock/node';
+  const flagdock = new FlagdockServer({ key: process.env.FLAGDOCK_KEY! });
+  await OpenFeature.setProviderAndWait(flagdock);
+
+  // For each page, while rendering
   const bootstrap = flagdock.answersFor({ targetingKey: user.id, plan: user.plan });
-  // In the page
   <FlagdockProvider sdkKey="hbf_web_…" context={{ targetingKey: user.id, plan: user.plan }} bootstrap={bootstrap}>
   ```
+
+  Python (`answers_for`) and Go (`AnswersFor`) give the same answers to pass in.
 
 - **Answers saved on the last visit.** The browser keeps the answers for the last five people
   (as a hash, with no names or emails), so a returning visitor starts at once.
