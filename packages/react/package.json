@@ -1,6 +1,6 @@
 {
   "name": "@flagdock/react",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Flagdock feature flags for React: hooks over the Flagdock web provider, with server-rendered answers and no flicker",
   "keywords": [
     "feature-flags",
@@ -41,7 +41,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@flagdock/web": "0.3.3"
+    "@flagdock/web": "0.4.0"
   },
   "peerDependencies": {
     "@openfeature/web-sdk": "^1.4.0",

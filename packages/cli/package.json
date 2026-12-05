@@ -1,6 +1,6 @@
 {
   "name": "@flagdock/cli",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Flagdock from the command line: keep flags in a file, review changes before applying them, and find flags in your code",
   "keywords": [
     "feature-flags",

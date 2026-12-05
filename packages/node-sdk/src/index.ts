@@ -15,7 +15,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { ActivityLog, evaluate, isMigrationStage, MigrationTally, type MigrationStage, pickBreakdown, UsageCounter, type FlagKind, type Resolution, type Ruleset, type TraceStep } from '@flagdock/core';
 
 const SDK_NAME = 'node';
-const SDK_VERSION = '0.3.3';
+const SDK_VERSION = '0.4.0';
 const DEFAULT_URL = 'https://edge.flagdock.com';
 const DEFAULT_FALLBACK_URL = 'https://app.flagdock.com';
 
