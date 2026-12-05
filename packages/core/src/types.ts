@@ -60,6 +60,19 @@ export interface Rule {
   salt?: string;
   /** Defaults to the flag's `matchValue`. */
   serve?: Serve;
+  /**
+   * Slices of people the rule is limited to: the person's bucket for each salt (0..9999, by `bucketBy`)
+   * must be in [from, to). Used for tests that must not share people (exclusion groups) and for people
+   * kept out of every test (a holdout). Someone outside a slice skips the rule; if no later rule matches,
+   * the answer carries `excluded: true` so SDKs leave the person out of the test's results.
+   */
+  slices?: RuleSlice[];
+}
+
+export interface RuleSlice {
+  salt: string;
+  from: number;
+  to: number;
 }
 
 /** Another flag that must give one of these values before this flag's rules are looked at. */
@@ -117,7 +130,8 @@ export type TraceCheck =
   | { kind: 'condition'; condition: Condition; actual: unknown; passed: boolean }
   | { kind: 'audience'; audience: string; known: boolean; passed: boolean; /** Set when the audience has a list: whether this person is on it. */ listed?: boolean; conditions: Array<{ condition: Condition; actual: unknown; passed: boolean }> }
   | { kind: 'users'; targetingKey: unknown; passed: boolean }
-  | { kind: 'percentage'; bucketBy: string; bucketValue: string | undefined; bucket: number | undefined; threshold: number; percentage: number; passed: boolean };
+  | { kind: 'percentage'; bucketBy: string; bucketValue: string | undefined; bucket: number | undefined; threshold: number; percentage: number; passed: boolean }
+  | { kind: 'slice'; salt: string; bucket: number | undefined; from: number; to: number; passed: boolean };
 
 /** What happened at one rule, in the order the rules were tried. Rules after the deciding one are not listed. */
 export interface TraceStep {
@@ -142,6 +156,8 @@ export interface Resolution<T = JsonValue> {
   bucket?: number;
   /** With PREREQUISITE_FAILED: the prerequisite flag that did not give a listed value. */
   prerequisite?: string;
+  /** True when a rule's slice kept this person out (another test's people, or the holdout) and no later rule matched. */
+  excluded?: boolean;
 }
 
 /** What one prerequisite gave this person, for "why this value" explanations. */

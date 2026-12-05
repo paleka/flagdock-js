@@ -59,8 +59,21 @@ export interface FlagdockOptions {
   breakdownBy?: string[];
   /** How often usage counts are sent. Default 60 seconds; 0 turns reporting off. */
   usageIntervalMs?: number;
+  /**
+   * Keeps each person on the value they first got from a split, even when its weights change later. Give it
+   * any store you already have (Redis, a database table, a Map in tests). Only answers from a split are kept;
+   * switching the flag off, a targeting rule or leaving the test still wins. Default: none, so the hash alone
+   * decides, which keeps people in place as long as the split stays the same.
+   */
+  stickyStore?: StickyStore;
   /** Replace `fetch`, mainly for tests. */
   fetch?: typeof fetch;
+}
+
+/** Where sticky assignments live. Keys look like `flag-key:person-id`; values are value keys. */
+export interface StickyStore {
+  get(key: string): string | undefined | null | Promise<string | undefined | null>;
+  set(key: string, valueKey: string): void | Promise<void>;
 }
 
 async function readRuleset(file: string): Promise<Ruleset | undefined> {
@@ -81,6 +94,8 @@ export interface FlagAnswer {
   reason?: string;
   errorCode?: string;
   errorDetails?: string;
+  /** excluded: this person was kept out of a test (another test's people, or the holdout). */
+  metadata?: { excluded: true };
 }
 
 /** Answers for one person, for `bootstrap` in `@flagdock/web`. */
@@ -475,15 +490,49 @@ export class FlagdockProvider implements Provider {
 
   // --- Answering flag checks: memory only, no I/O ------------------------------------------------
 
-  private resolve<T extends JsonValue>(flagKey: string, defaultValue: T, context: EvaluationContext, kind: FlagKind): ResolutionDetails<T> {
+  /**
+   * With a sticky store: a person in a split keeps the value they were first given, as long as the flag still
+   * has it. Everything else (off, targeting, excluded, errors) is answered as usual.
+   */
+  private async resolveSticky<T extends JsonValue>(flagKey: string, defaultValue: T, context: EvaluationContext, kind: FlagKind): Promise<ResolutionDetails<T>> {
+    const store = this.options.stickyStore;
+    const user = context.targetingKey;
+    if (!store || !this.ruleset || typeof user !== 'string' || user === '') return this.resolve(flagKey, defaultValue, context, kind);
+    const ruleset = this.ruleset;
+    const r = evaluate<T>(ruleset, flagKey, context as Record<string, unknown>, defaultValue, kind);
+    if (r.reason !== 'SPLIT' || r.valueKey === undefined) return this.resolve(flagKey, defaultValue, context, kind);
+    const id = `${flagKey}:${user}`;
+    let kept: string | undefined;
+    try {
+      const stored = await store.get(id);
+      const flag = ruleset.flags[flagKey]!;
+      if (typeof stored === 'string' && Object.hasOwn(flag.values, stored)) kept = stored;
+      else await store.set(id, r.valueKey);
+    } catch {
+      // A store that fails never breaks a flag check: the hash decides, as without a store.
+    }
+    if (kept === undefined || kept === r.valueKey) return this.resolve(flagKey, defaultValue, context, kind);
+    return this.resolve(flagKey, defaultValue, context, kind, kept);
+  }
+
+  private resolve<T extends JsonValue>(flagKey: string, defaultValue: T, context: EvaluationContext, kind: FlagKind, keep?: string): ResolutionDetails<T> {
     if (!this.ruleset) {
       return { value: defaultValue, reason: 'ERROR', errorCode: ErrorCode.PROVIDER_NOT_READY, errorMessage: 'Flagdock has no rules yet' };
     }
-    const r = evaluate<T>(this.ruleset, flagKey, context as Record<string, unknown>, defaultValue, kind);
+    let r = evaluate<T>(this.ruleset, flagKey, context as Record<string, unknown>, defaultValue, kind);
+    let sticky = false;
+    // A sticky value replaces what the split gave, as long as it fits the flag's kind.
+    if (keep !== undefined && r.reason === 'SPLIT') {
+      const value = this.ruleset.flags[flagKey]!.values[keep] as T;
+      if (kind === 'json' || typeof value === (kind === 'boolean' ? 'boolean' : kind === 'number' ? 'number' : 'string')) {
+        r = { ...r, value, valueKey: keep };
+        sticky = true;
+      }
+    }
     if (this.usageIntervalMs > 0) {
       this.usage.record(flagKey, r.valueKey);
       // Who got which value, so goals can be compared. Only for people the app identifies.
-      if (r.valueKey !== undefined && typeof context.targetingKey === 'string' && context.targetingKey !== '') {
+      if (r.valueKey !== undefined && !r.excluded && typeof context.targetingKey === 'string' && context.targetingKey !== '') {
         this.activity.expose(flagKey, r.valueKey, context.targetingKey, pickBreakdown(this.options.breakdownBy, context as Record<string, unknown>));
       }
     }
@@ -499,7 +548,7 @@ export class FlagdockProvider implements Provider {
       value: r.value,
       reason: this.stale ? 'STALE' : r.reason,
       ...(r.valueKey !== undefined ? { variant: r.valueKey } : {}),
-      flagMetadata: { rulesetVersion: this.ruleset.version, ...(r.ruleId ? { ruleId: r.ruleId } : {}) },
+      flagMetadata: { rulesetVersion: this.ruleset.version, ...(r.ruleId ? { ruleId: r.ruleId } : {}), ...(sticky ? { sticky: true } : {}) },
     };
   }
 
@@ -592,24 +641,24 @@ export class FlagdockProvider implements Provider {
     const flags = Object.keys(this.ruleset.flags).map((key): FlagAnswer => {
       const r = evaluate(this.ruleset!, key, context as Record<string, unknown>, null);
       if (r.reason === 'ERROR') return { key, errorCode: r.errorCode ?? 'GENERAL', errorDetails: r.errorMessage ?? 'Evaluation failed' };
-      return { key, value: r.value, reason: r.reason, ...(r.valueKey !== undefined ? { variant: r.valueKey } : {}) };
+      return { key, value: r.value, reason: r.reason, ...(r.valueKey !== undefined ? { variant: r.valueKey } : {}), ...(r.excluded ? { metadata: { excluded: true as const } } : {}) };
     });
     return { context: { ...context } as Record<string, JsonValue>, flags, metadata: { rulesetVersion: this.ruleset.version } };
   }
 
   async resolveBooleanEvaluation(flagKey: string, defaultValue: boolean, context: EvaluationContext, _logger?: Logger) {
-    return this.resolve(flagKey, defaultValue, context, 'boolean');
+    return this.resolveSticky(flagKey, defaultValue, context, 'boolean');
   }
 
   async resolveStringEvaluation(flagKey: string, defaultValue: string, context: EvaluationContext, _logger?: Logger) {
-    return this.resolve(flagKey, defaultValue, context, 'string');
+    return this.resolveSticky(flagKey, defaultValue, context, 'string');
   }
 
   async resolveNumberEvaluation(flagKey: string, defaultValue: number, context: EvaluationContext, _logger?: Logger) {
-    return this.resolve(flagKey, defaultValue, context, 'number');
+    return this.resolveSticky(flagKey, defaultValue, context, 'number');
   }
 
   async resolveObjectEvaluation<T extends JsonValue>(flagKey: string, defaultValue: T, context: EvaluationContext, _logger?: Logger) {
-    return this.resolve(flagKey, defaultValue, context, 'json');
+    return this.resolveSticky(flagKey, defaultValue, context, 'json');
   }
 }

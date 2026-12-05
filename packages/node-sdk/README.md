@@ -53,6 +53,7 @@ are made by Flagdock itself and work with every version.
 | `staleAfterMs` | `300000` | How long without a sync before the provider reports itself stale. |
 | `startTimeoutMs` | `10000` | How long `initialize` waits for the first download. |
 | `usageIntervalMs` | `60000` | How often usage counts are sent; `0` turns reporting off. |
+| `stickyStore` | | Keeps each person on the value a split first gave them, even when you change its weights later: any `{ get(key), set(key, value) }`, sync or async, such as Redis. Switching off, targeting rules and the end of a test still win. A failing store never breaks a check. |
 | `breakdownBy` | | Context attributes, such as `['country', 'plan']`, sent with each person's first value so the console can split results by them (at most 5). Use coarse attributes only, never names or emails. |
 | `url`, `fallbackUrls` | `https://edge.flagdock.com`, then `https://app.flagdock.com` | Where the rules come from. Leave them out unless you were given another address. |
 
@@ -99,6 +100,7 @@ await provider.migrate('users-db', { targetingKey: user.id }, {
   Migration tab shows them and says when the next stage looks safe.
 - If the flag is missing or broken, the old system is used.
 
-`migrate` needs a release of `@flagdock/node` newer than 0.3.3.
+`migrate`, `stickyStore`, exclusion groups and the holdout need a release of `@flagdock/node` newer than 0.3.3.
+Older versions ignore exclusion groups and the holdout, so their people can be in two tests at once.
 
 MIT licensed. Questions: info@flagdock.com

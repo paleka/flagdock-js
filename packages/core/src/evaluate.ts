@@ -88,6 +88,18 @@ function ruleMatches(
   }
 }
 
+/** Whether the person is inside every slice of the rule. Fills `checks` when tracing. */
+function inSlices(rule: Rule, context: EvaluationContext, checks?: TraceCheck[]): boolean {
+  const value = bucketValueFor(rule, context);
+  for (const slice of rule.slices ?? []) {
+    const bucket = value === undefined ? undefined : rolloutBucket(slice.salt, value);
+    const passed = bucket !== undefined && bucket >= slice.from && bucket < slice.to;
+    checks?.push({ kind: 'slice', salt: slice.salt, bucket, from: slice.from, to: slice.to, passed });
+    if (!passed) return false;
+  }
+  return true;
+}
+
 function pickFromSplit(
   split: Array<{ value: string; weight: number }>,
   rule: Rule,
@@ -206,10 +218,18 @@ function evaluateAt<T extends JsonValue>(
   }
 
   let lastBucket: number | undefined;
+  let excluded = false;
   for (let i = 0; i < flag.rules.length; i++) {
     const rule = flag.rules[i]!;
     const checks: TraceCheck[] = [];
-    const { matched, bucket } = trace ? ruleMatchesTraced(rule, flag, ruleset, context, checks) : ruleMatches(rule, flag, ruleset, context);
+    const tried = trace ? ruleMatchesTraced(rule, flag, ruleset, context, checks) : ruleMatches(rule, flag, ruleset, context);
+    const bucket = tried.bucket;
+    let matched = tried.matched;
+    // Slices only matter to someone the rule would otherwise take.
+    if (matched && rule.slices !== undefined && rule.slices.length > 0 && !inSlices(rule, context, trace ? checks : undefined)) {
+      matched = false;
+      excluded = true;
+    }
     trace?.push({ ruleIndex: i, ...(rule.id !== undefined ? { ruleId: rule.id } : {}), type: rule.type, matched, checks });
     if (bucket !== undefined) lastBucket = bucket;
     if (!matched) continue;
@@ -225,7 +245,7 @@ function evaluateAt<T extends JsonValue>(
     return serve(rule.serve?.value ?? flag.matchValue, { reason: 'TARGETING_MATCH', ...where });
   }
 
-  return serve(flag.defaultValue, { reason: 'DEFAULT', ...(lastBucket !== undefined ? { bucket: lastBucket } : {}) });
+  return serve(flag.defaultValue, { reason: 'DEFAULT', ...(lastBucket !== undefined ? { bucket: lastBucket } : {}), ...(excluded ? { excluded: true } : {}) });
 }
 
 /** Evaluates every flag in the ruleset, as the bulk endpoint for browsers does. */

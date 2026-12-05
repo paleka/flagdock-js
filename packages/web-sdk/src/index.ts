@@ -67,6 +67,8 @@ export interface FlagAnswer {
   reason?: string;
   errorCode?: string;
   errorDetails?: string;
+  /** excluded: this person was kept out of a test (another test's people, or the holdout). */
+  metadata?: { excluded?: boolean };
 }
 
 /** Answers for one person, in the shape of the edge's bulk OFREP response. */
@@ -87,6 +89,7 @@ interface Answer {
   reason?: string;
   errorCode?: string;
   errorDetails?: string;
+  metadata?: { excluded?: boolean };
 }
 
 interface Stored {
@@ -561,7 +564,8 @@ export class FlagdockWebProvider implements Provider {
     if (this.usageIntervalMs > 0) {
       this.usage.record(flagKey, answer.variant);
       const user = this.context.targetingKey;
-      if (answer.variant !== undefined && typeof user === 'string' && user !== '') {
+      // Not for people a slice kept out of a test: they are not part of its results.
+      if (answer.variant !== undefined && answer.metadata?.excluded !== true && typeof user === 'string' && user !== '') {
         this.activity.expose(flagKey, answer.variant, user, pickBreakdown(this.options.breakdownBy, this.context as Record<string, unknown>));
       }
     }
